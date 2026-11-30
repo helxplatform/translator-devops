@@ -89,6 +89,26 @@ aragorn:
       memory: 1Gi
       cpu: 1000m
 
+aragorn_graphenrich:
+  image:
+    repository: ghcr.io/biopack-team/shepherd/aragorn_graphenrich
+    imagePullPolicy: Always
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 5
+    targetCPU: 75
+    targetMemory: 75
+  resources:
+    requests:
+      memory: 6Gi
+      cpu: 2000m
+      ephemeral-storage: "10Gi"
+    limits:
+      memory: 7Gi
+      cpu: 3000m
+      ephemeral-storage: "10Gi"
+
 aragorn_lookup:
   image:
     repository: ghcr.io/biopack-team/shepherd/aragorn_lookup
@@ -147,6 +167,7 @@ aragorn_score:
   image:
     repository: ghcr.io/biopack-team/shepherd/aragorn_score
     imagePullPolicy: Always
+  scorer: rust
   autoscaling:
     enabled: false
     minReplicas: 1
@@ -553,6 +574,31 @@ finish_query:
       cpu: 1000m
     limits:
       memory: 5Gi
+      cpu: 1000m
+
+graphenrichLoader:
+  enabled: true
+  sources: []
+  image:
+    repository: busybox
+    tag: latest
+    pullPolicy: IfNotPresent
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 600
+  skipIfExists: true
+  sharedData:
+    mountPath: /data/graphenrich
+  persistentVolume:
+    storageClassName: nfs-client
+    accessModes:
+      - ReadWriteMany
+    size: 10Gi
+  resources:
+    requests:
+      memory: 1Gi
+      cpu: 1000m
+    limits:
+      memory: 1Gi
       cpu: 1000m
 
 merge_message:
