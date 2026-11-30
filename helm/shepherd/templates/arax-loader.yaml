@@ -71,6 +71,10 @@ spec:
                 EXISTING_HASH=$(cat "$CHECKSUM_FILE")
                 if [ "$CURRENT_HASH" = "$EXISTING_HASH" ]; then
                   echo "Data already present and sources unchanged - skipping download."
+                  {{- if .Values.araxLoader.postDownloadCommand }}
+                  echo "Running post-download command..."
+                  {{ .Values.araxLoader.postDownloadCommand }}
+                  {{- end }}
                   exit 0
                 else
                   echo "Source URLs changed - removing old files and re-downloading."

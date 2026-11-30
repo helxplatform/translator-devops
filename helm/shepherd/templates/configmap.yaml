@@ -41,3 +41,5 @@ data:
   ARAX_PATHFINDER_DBS_DIR: "{{ .Values.araxPathfinderLoader.sharedData.mountPath }}"
   ARAX_DBS_DIR: "{{ .Values.araxLoader.sharedData.mountPath }}"
   # REDIS_TTL: {{ .Values.shepherd.redis_ttl }}
+  ARAGORN_SCORER: "{{ .Values.aragorn_score.scorer }}"
+  GRAPHENRICH_DUCKDB_PATH: "{{ .Values.graphenrichLoader.sharedData.mountPath }}/graphenrich.duckdb"

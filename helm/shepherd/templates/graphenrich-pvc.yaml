@@ -1,0 +1,19 @@
+{{- if .Values.graphenrichLoader.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "shepherd.fullname" . }}-graphenrich-data
+  labels:
+    {{- include "shepherd.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/resource-policy": keep
+spec:
+  accessModes:
+    {{- toYaml .Values.graphenrichLoader.persistentVolume.accessModes | nindent 4 }}
+  {{- if .Values.graphenrichLoader.persistentVolume.storageClassName }}
+  storageClassName: {{ .Values.graphenrichLoader.persistentVolume.storageClassName }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.graphenrichLoader.persistentVolume.size }}
+{{- end }}
