@@ -88,3 +88,12 @@ hash above: drives loader Job re-runs and worker (score-paths) rolls when the
 {{- define "shepherd.araxPathfinderSourcesHash" -}}
 {{- join "," .Values.araxPathfinderLoader.sources | sha256sum | trunc 12 -}}
 {{- end -}}
+
+{{/*
+Shared hash of the aragorn graphenrich loader source URLs. Same purpose as the omnicorp
+hash above: drives loader Job re-runs and worker (score-paths) rolls when the
+`graphenrichLoader.sources` value changes.
+*/}}
+{{- define "shepherd.graphenrichSourcesHash" -}}
+{{- join "," .Values.graphenrichLoader.sources | sha256sum | trunc 12 -}}
+{{- end -}}
