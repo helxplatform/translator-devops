@@ -1,6 +1,6 @@
 gandalf:
   image: "ghcr.io/ranking-agent/gandalf"
-  version: "1.4.0"
+  version: "2.3.1"
   
 busybox:
   image: "busybox"
