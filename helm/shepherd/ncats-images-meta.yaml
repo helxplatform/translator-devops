@@ -4,6 +4,9 @@ aragorn:
 aragorn_lookup:
   image: "ghcr.io/biopack-team/shepherd/aragorn_lookup"
   version: "v2.4.0"
+aragorn_graphenrich:
+  image: "ghcr.io/biopack-team/shepherd/aragorn_graphenrich"
+  version: "v2.4.0"
 aragorn_pathfinder:
   image: "ghcr.io/biopack-team/shepherd/aragorn_pathfinder"
   version: "v2.4.0"
