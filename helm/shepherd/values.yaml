@@ -194,10 +194,10 @@ arax:
     targetMemory: 75
   resources:
     requests:
-      memory: 15Gi
+      memory: 12Gi
       cpu: 4000m
     limits:
-      memory: 20Gi
+      memory: 15Gi
       cpu: 4000m
 
 araxLoader:
