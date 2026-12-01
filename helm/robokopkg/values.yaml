@@ -31,6 +31,10 @@ neo4j:
   username: "neo4j"
   password: ""
   readOnly: "true"
+  # restricts outbound traffic from the neo4j pod to DNS and https on allowedCIDRs
+  egressPolicy:
+    enabled: false
+    allowedCIDRs: []   # must include the host serving dataUrl, e.g. the ip of the stars server
   queryTimeout:  # in seconds
   jvmOptions: "-Xss250m -Dlog4j2.disable.jmx=true -Dlog4j2.formatMsgNoLookups=true"
   storage:
@@ -86,6 +90,10 @@ nginx:
       hostName: "" # covidkop-neo4j.apps.renci.org
       port: 80
       boltPort: 7867
+    # serves a 503 on http and stops proxying bolt
+    maintenance:
+      enabled: false
+      message: "This service is temporarily unavailable. Contact us at robokop.renci.org for more information."
 
 
 resources: {}
