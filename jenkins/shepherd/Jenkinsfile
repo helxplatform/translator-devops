@@ -73,6 +73,7 @@ pipeline {
                         'merge_message',
                         'aragorn',
                         'aragorn_lookup',
+                        'aragorn_graphenrich',
                         'aragorn_pathfinder',
                         'aragorn_omnicorp',
                         'aragorn_score',
