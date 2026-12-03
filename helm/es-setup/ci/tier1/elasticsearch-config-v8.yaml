@@ -1,0 +1,85 @@
+apiVersion: v1
+data:
+  elasticsearch.yml: |
+    # Cluster configuration for tier1
+    cluster.name: "es-tier1-cluster"
+    node.name: ${HOSTNAME}
+
+    # Network settings
+    http.host: 0.0.0.0
+    http.port: 9200
+    transport.host: 0.0.0.0
+    transport.port: 9300
+
+    # Discovery settings - StatefulSet pod DNS via headless service `es`
+    discovery.seed_hosts:
+      - "es-0.es.es-tier1.svc.cluster.local:9300"
+      - "es-1.es.es-tier1.svc.cluster.local:9300"
+      - "es-2.es.es-tier1.svc.cluster.local:9300"
+
+    cluster.initial_master_nodes:
+      - es-0
+      - es-1
+      - es-2
+    path.logs: /var/log/elasticsearch
+
+    # Memory settings
+    bootstrap.memory_lock: false
+
+    # Security settings - disable for simplicity
+    xpack.security.enabled: false
+    xpack.security.http.ssl.enabled: false
+    xpack.security.transport.ssl.enabled: false
+
+    # Auto create index
+    action.auto_create_index: true
+  jvm.gc.options: |
+    # G1 GC settings for better performance
+    -XX:+UseG1GC
+    -XX:G1HeapRegionSize=16m
+  jvm.heap.options: |
+    # Heap size - 32GB for high performance
+    -Xms32g
+    -Xmx32g
+  log4j2.properties: |
+    status = error
+
+    appender.console.type = Console
+    appender.console.name = console
+    appender.console.layout.type = PatternLayout
+    appender.console.layout.pattern = [%d{ISO8601}][%-5p][%-25c{1.}] [%node_name]%marker %m%n
+
+    appender.rolling.type = RollingFile
+    appender.rolling.name = rolling
+    appender.rolling.fileName = ${sys:es.logs.base_path}${sys:file.separator}${sys:es.logs.cluster_name}.log
+    appender.rolling.layout.type = PatternLayout
+    appender.rolling.layout.pattern = [%d{ISO8601}][%-5p][%-25c{1.}] [%node_name]%marker %m%n
+    appender.rolling.filePattern = ${sys:es.logs.base_path}${sys:file.separator}${sys:es.logs.cluster_name}-%d{yyyy-MM-dd}-%i.log.gz
+    appender.rolling.policies.type = Policies
+    appender.rolling.policies.time.type = TimeBasedTriggeringPolicy
+    appender.rolling.policies.time.interval = 1
+    appender.rolling.policies.time.modulate = true
+    appender.rolling.policies.size.type = SizeBasedTriggeringPolicy
+    appender.rolling.policies.size.size = 128MB
+    appender.rolling.strategy.type = DefaultRolloverStrategy
+    appender.rolling.strategy.fileIndex = nomax
+    appender.rolling.strategy.action.type = Delete
+    appender.rolling.strategy.action.basepath = ${sys:es.logs.base_path}
+    appender.rolling.strategy.action.condition.type = IfFileName
+    appender.rolling.strategy.action.condition.glob = ${sys:es.logs.cluster_name}-*
+    appender.rolling.strategy.action.condition.nested_condition.type = IfAccumulatedFileSize
+    appender.rolling.strategy.action.condition.nested_condition.exceeds = 2GB
+
+    rootLogger.level = info
+    rootLogger.appenderRef.console.ref = console
+    rootLogger.appenderRef.rolling.ref = rolling
+
+    logger.action.name = org.elasticsearch.action
+    logger.action.level = debug
+
+    logger.transport.name = org.elasticsearch.transport
+    logger.transport.level = trace
+kind: ConfigMap
+metadata:
+  name: elasticsearch-config-v8-tier1
+  namespace: es-tier1

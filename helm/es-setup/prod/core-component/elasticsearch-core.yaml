@@ -1,0 +1,160 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: es-core-components
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: elasticsearch-config-core-components
+  namespace: es-core-components
+data:
+  elasticsearch.yml: |
+    cluster.name: es-core-components-cluster
+    node.name: ${HOSTNAME}
+    http.host: 0.0.0.0
+    transport.host: 0.0.0.0
+    discovery.seed_hosts: ["es-0.es-headless.es-core-components.svc.cluster.local", "es-1.es-headless.es-core-components.svc.cluster.local", "es-2.es-headless.es-core-components.svc.cluster.local"]
+    cluster.initial_master_nodes: ["es-0", "es-1", "es-2"]
+    node.roles: [master, data, ingest]
+    path.data: /usr/share/elasticsearch/data
+    xpack.security.enabled: false
+    xpack.security.http.ssl.enabled: false
+    xpack.security.transport.ssl.enabled: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: es-headless
+  namespace: es-core-components
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: es-core-components
+  ports:
+    - name: rest
+      port: 9200
+    - name: transport
+      port: 9300
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch
+  namespace: es-core-components
+spec:
+  selector:
+    app: es-core-components
+  ports:
+    - name: rest
+      port: 9200
+      targetPort: 9200
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: es
+  namespace: es-core-components
+spec:
+  serviceName: es-headless
+  replicas: 3
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app: es-core-components
+  template:
+    metadata:
+      labels:
+        app: es-core-components
+    spec:
+      securityContext:
+        fsGroup: 1000
+      nodeSelector:
+        application: worker
+      tolerations:
+        - key: transltr
+          operator: Equal
+          value: dogpark
+          effect: NoSchedule
+      containers:
+        - name: elasticsearch
+          image: docker.elastic.co/elasticsearch/elasticsearch:9.5.5
+          env:
+            - name: ES_JAVA_OPTS
+              value: "-Xms16g -Xmx16g"
+          ports:
+            - name: rest
+              containerPort: 9200
+            - name: transport
+              containerPort: 9300
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/elasticsearch/data
+            - name: config
+              mountPath: /usr/share/elasticsearch/config/elasticsearch.yml
+              subPath: elasticsearch.yml
+          resources:
+            requests:
+              cpu: "2000m"
+              memory: 32Gi
+            limits:
+              cpu: "4000m"
+              memory: 32Gi
+          readinessProbe:
+            httpGet:
+              path: /_cluster/health?local=true
+              port: 9200
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /_cluster/health?local=true
+              port: 9200
+            initialDelaySeconds: 90
+            periodSeconds: 10
+      volumes:
+        - name: config
+          configMap:
+            name: elasticsearch-config-core-components
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: gp2
+        resources:
+          requests:
+            storage: 800Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: elasticsearch-ingress
+  namespace: es-core-components
+  annotations:
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/security-groups: sg-085aeb126a05efd0a
+    alb.ingress.kubernetes.io/manage-backend-security-group-rules: "true"
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 9200}]'
+    alb.ingress.kubernetes.io/target-group-attributes: stickiness.enabled=false
+    alb.ingress.kubernetes.io/success-codes: "200"
+    alb.ingress.kubernetes.io/healthcheck-path: /_cluster/health
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=1800
+    external-dns.alpha.kubernetes.io/hostname: core-components-es.transltr.io
+spec:
+  rules:
+    - host: core-components-es.transltr.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: elasticsearch
+                port:
+                  number: 9200
