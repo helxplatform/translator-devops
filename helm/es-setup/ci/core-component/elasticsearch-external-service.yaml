@@ -1,0 +1,36 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /_cluster/health
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 9200}]'
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=1800
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/security-groups: sg-03b94694c5180a83b
+    alb.ingress.kubernetes.io/success-codes: '200'
+    alb.ingress.kubernetes.io/tags: Name=ELASTICSEARCH_CORE_COMPONENTS_ALB_TAG_VALUE,Environment=ENVIRONMENT_TAG_VALUE
+    alb.ingress.kubernetes.io/target-group-attributes: stickiness.enabled=false
+    alb.ingress.kubernetes.io/target-type: ip
+    external-dns.alpha.kubernetes.io/hostname: core-components-es.ci.transltr.io
+    kubernetes.io/ingress.class: alb
+  name: elasticsearch-ingress
+  namespace: es-core-components
+spec:
+  rules:
+  - host: core-components-es.ci.transltr.io
+    http:
+      paths:
+      - backend:
+          service:
+            name: elasticsearch
+            port:
+              number: 9200
+        path: /*
+        pathType: ImplementationSpecific
+      - backend:
+          service:
+            name: elasticsearch
+            port:
+              number: 9200
+        path: /*
+        pathType: ImplementationSpecific

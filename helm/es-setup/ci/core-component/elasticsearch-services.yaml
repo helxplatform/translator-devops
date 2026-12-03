@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: elasticsearch
+  name: elasticsearch
+  namespace: es-core-components
+spec:
+  ports:
+  - name: rest
+    port: 9200
+    protocol: TCP
+    targetPort: 9200
+  selector:
+    app: elasticsearch
+    role: unified
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: elasticsearch
+    instance: es-0
+  name: es-0-service
+  namespace: es-core-components
+spec:
+  clusterIP: None
+  ports:
+  - name: rest
+    port: 9200
+    protocol: TCP
+    targetPort: 9200
+  - name: inter-node
+    port: 9300
+    protocol: TCP
+    targetPort: 9300
+  selector:
+    statefulset.kubernetes.io/pod-name: es-0
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: elasticsearch
+    instance: es-1
+  name: es-1-service
+  namespace: es-core-components
+spec:
+  clusterIP: None
+  ports:
+  - name: rest
+    port: 9200
+    protocol: TCP
+    targetPort: 9200
+  - name: inter-node
+    port: 9300
+    protocol: TCP
+    targetPort: 9300
+  selector:
+    statefulset.kubernetes.io/pod-name: es-1
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: elasticsearch
+    instance: es-2
+  name: es-2-service
+  namespace: es-core-components
+spec:
+  clusterIP: None
+  ports:
+  - name: rest
+    port: 9200
+    protocol: TCP
+    targetPort: 9200
+  - name: inter-node
+    port: 9300
+    protocol: TCP
+    targetPort: 9300
+  selector:
+    statefulset.kubernetes.io/pod-name: es-2
+  sessionAffinity: None
+  type: ClusterIP

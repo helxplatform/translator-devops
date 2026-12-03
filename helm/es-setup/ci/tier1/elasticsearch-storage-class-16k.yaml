@@ -1,0 +1,24 @@
+allowVolumeExpansion: true
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  labels:
+    app: elasticsearch
+    performance: max-iops
+    tier: tier1
+  name: elasticsearch-ebs-tier1-16k
+parameters:
+  csi.storage.k8s.io/fstype: ext4
+  encrypted: 'true'
+  iops: '16000'
+  tagSpecification_1: Name=elasticsearch-16k-iops-{{ .PVCNamespace }}-{{ .PVCName
+    }}
+  tagSpecification_2: Environment=production
+  tagSpecification_3: Performance=max-iops
+  tagSpecification_4: Application=elasticsearch
+  tagSpecification_5: IOPS=16000
+  throughput: '1000'
+  type: gp3
+provisioner: ebs.csi.aws.com
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
