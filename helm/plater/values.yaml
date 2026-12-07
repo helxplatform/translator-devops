@@ -21,7 +21,7 @@ bash:
 image:
   plater:
     repository:  ghcr.io/translatorsri/plater-clustered
-    tag: "v2.3.3"
+    tag: "v2.4.0"
     imagePullPolicy: Always
   neo4j:
     repository: ghcr.io/translatorsri/plater-neo4j
@@ -136,6 +136,11 @@ app:
     boltPort: 7687
     password: neo4jkp
     username: neo4j
+    readOnly: "true"
+    # restricts outbound traffic from the neo4j pod to DNS and https on allowedCIDRs
+    egressPolicy:
+      enabled: false
+      allowedCIDRs: []   # must include the host serving dataUrl, e.g. 152.54.15.132/32
     # additional jvm parameters for large query strings
     jvmStackSize: 1g
     # These are jvm based values hence suffix with one of the following G, M etc...

@@ -61,10 +61,12 @@ spec:
           - name: NEO4J_AUTH
             value: {{ .Values.app.neo4j.username }}/{{ .Values.app.neo4j.password }}
 
-          - name: NEO4J_dbms_security_procedures_unrestricted
-            value: "gds.*,apoc.*"
           - name: NEO4J_dbms_security_procedures_allowlist
-            value: "gds.*,apoc.*"
+            value: "apoc.version,apoc.algo.cover,apoc.map.*,apoc.coll.*"
+          - name: NEO4J_dbms_security_allow__csv__import__from__file__urls
+            value: "false"
+          - name: NEO4J_server_directories_import
+            value: "import"
           - name: NEO4J_dbms_security_auth__minimum__password__length
             value: "1"
           - name: NEO4J_dbms_usage__report_enabled

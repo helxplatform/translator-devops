@@ -1,0 +1,31 @@
+{{- if and (eq .Values.graph.backend "neo4j") (not .Values.graph.external) .Values.app.neo4j.egressPolicy.enabled }}
+kind: NetworkPolicy
+apiVersion: networking.k8s.io/v1
+metadata:
+  name: {{ include "plater.fullname" . }}-neo4j-egress-policy
+  labels:
+    {{- include "plater.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "plater.selectorLabels" . | nindent 6 }}
+      service-type: neo4j-database
+  policyTypes:
+    - Egress
+  egress:
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    {{- with .Values.app.neo4j.egressPolicy.allowedCIDRs }}
+    - to:
+        {{- range . }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      ports:
+        - port: 443
+          protocol: TCP
+    {{- end }}
+{{- end }}

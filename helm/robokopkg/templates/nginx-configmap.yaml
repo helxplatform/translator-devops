@@ -4,6 +4,19 @@ metadata:
   name: {{ include "robokopkg.fullname" . }}-nginx-configmap
 data:
   nginx-http.conf: |-
+    {{- if .Values.nginx.maintenance.enabled }}
+    server {
+      listen 0.0.0.0:8080;
+      location = /healthz {
+        return 200;
+      }
+      location / {
+        default_type text/plain;
+        add_header Retry-After 3600 always;
+        return 503 {{ .Values.nginx.maintenance.message | quote }};
+      }
+    }
+    {{- else }}
     upstream webserver{
         server {{ include "robokopkg.fullname" . }}-guides-service:{{ .Values.guides.service.port }};
     }
@@ -43,6 +56,7 @@ data:
            root /dumps;
        }
     }
+    {{- end }}
 
   nginx-default.conf: |-
     # Based on https://www.nginx.com/resources/wiki/start/topics/examples/full/#nginx-conf
@@ -88,6 +102,7 @@ data:
 
         include  "/opt/bitnami/nginx/conf/server_blocks/*.conf";
     }
+    {{- if not .Values.nginx.maintenance.enabled }}
     stream {
        log_format basic '$remote_addr [$time_local] '
                  '$protocol $status $bytes_sent $bytes_received '
@@ -97,3 +112,4 @@ data:
             proxy_pass {{ include "robokopkg.fullname" . }}-neo4j-service:7687;
             }
     }
+    {{- end }}

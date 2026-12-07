@@ -75,6 +75,10 @@ spec:
             value: "gds.*,apoc.*"
           - name: NEO4J_dbms_security_procedures_allowlist
             value: "gds.*,apoc.*"
+          - name: NEO4J_dbms_security_allow__csv__import__from__file__urls
+            value: "false"
+          - name: NEO4J_server_directories_import
+            value: "import"
           - name: NEO4J_server_default__listen__address
             value: "0.0.0.0"
           - name: NEO4J_server_bolt_listen__address

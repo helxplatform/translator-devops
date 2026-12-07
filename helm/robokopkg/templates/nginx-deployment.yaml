@@ -44,11 +44,11 @@ spec:
               protocol: TCP
           livenessProbe:
             httpGet:
-              path: /guide
+              path: {{ ternary "/healthz" "/guide" .Values.nginx.maintenance.enabled }}
               port: http
           readinessProbe:
             httpGet:
-              path: /guide
+              path: {{ ternary "/healthz" "/guide" .Values.nginx.maintenance.enabled }}
               port: http
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
