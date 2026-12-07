@@ -1,0 +1,258 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  labels:
+    app: es-tier1
+    kubernetes.io/metadata.name: es-tier1
+  name: es-tier1
+spec:
+  finalizers:
+  - kubernetes
+---
+allowVolumeExpansion: true
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  labels:
+    app: elasticsearch
+    component: tier1
+    environment: test
+  name: elasticsearch-ebs-tier1-test-16k
+parameters:
+  csi.storage.k8s.io/fstype: ext4
+  encrypted: 'true'
+  iops: '16000'
+  tagSpecification_1: Environment=test
+  tagSpecification_2: Component=tier1-es
+  throughput: '1000'
+  type: gp3
+provisioner: ebs.csi.aws.com
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: v1
+data:
+  elasticsearch.yml: |
+    cluster.name: "es-tier1-test-cluster"
+    node.name: ${HOSTNAME}
+
+    http.host: 0.0.0.0
+    http.port: 9200
+    transport.host: 0.0.0.0
+    transport.port: 9300
+
+    discovery.seed_hosts:
+      - "es-0.es.es-tier1.svc.cluster.local:9300"
+      - "es-1.es.es-tier1.svc.cluster.local:9300"
+      - "es-2.es.es-tier1.svc.cluster.local:9300"
+
+    cluster.initial_master_nodes:
+      - es-0
+      - es-1
+      - es-2
+
+    node.roles: [ master, data ]
+
+    path.data: /usr/share/elasticsearch/data
+    path.logs: /var/log/elasticsearch
+
+    bootstrap.memory_lock: false
+
+    xpack.security.enabled: false
+    xpack.security.http.ssl.enabled: false
+    xpack.security.transport.ssl.enabled: false
+kind: ConfigMap
+metadata:
+  name: elasticsearch-config-tier1-test
+  namespace: es-tier1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: es
+  namespace: es-tier1
+spec:
+  clusterIP: None
+  ports:
+  - name: rest
+    port: 9200
+    protocol: TCP
+    targetPort: 9200
+  selector:
+    app: elasticsearch
+    cluster: tier1-test
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch
+  namespace: es-tier1
+spec:
+  ports:
+  - name: rest
+    port: 9200
+    protocol: TCP
+    targetPort: 9200
+  selector:
+    app: elasticsearch
+    cluster: tier1-test
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  labels:
+    app: elasticsearch
+    cluster: tier1-test
+  name: es
+  namespace: es-tier1
+spec:
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  podManagementPolicy: OrderedReady
+  replicas: 3
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: elasticsearch
+      cluster: tier1-test
+  serviceName: es
+  template:
+    metadata:
+      annotations:
+        cloudwatch.aws.amazon.com/auto-annotate-dotnet: 'true'
+        cloudwatch.aws.amazon.com/auto-annotate-java: 'true'
+        cloudwatch.aws.amazon.com/auto-annotate-nodejs: 'true'
+        cloudwatch.aws.amazon.com/auto-annotate-python: 'true'
+        instrumentation.opentelemetry.io/inject-dotnet: 'true'
+        instrumentation.opentelemetry.io/inject-java: 'true'
+        instrumentation.opentelemetry.io/inject-nodejs: 'true'
+        instrumentation.opentelemetry.io/inject-python: 'true'
+      labels:
+        app: elasticsearch
+        cluster: tier1-test
+    spec:
+      containers:
+      - env:
+        - name: ES_JAVA_OPTS
+          value: -Xms16g -Xmx16g
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.5
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /_cluster/health?local=true
+            port: 9200
+            scheme: HTTP
+          initialDelaySeconds: 90
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 1
+        name: elasticsearch
+        ports:
+        - containerPort: 9200
+          name: rest
+          protocol: TCP
+        - containerPort: 9300
+          name: inter-node
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /_cluster/health?local=true
+            port: 9200
+            scheme: HTTP
+          initialDelaySeconds: 20
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 1
+        resources:
+          limits:
+            cpu: '4'
+            memory: 32Gi
+          requests:
+            cpu: '2'
+            memory: 20Gi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /usr/share/elasticsearch/data
+          name: data
+        - mountPath: /var/log/elasticsearch
+          name: logs
+        - mountPath: /usr/share/elasticsearch/config/elasticsearch.yml
+          name: config
+          subPath: elasticsearch.yml
+      dnsPolicy: ClusterFirst
+      nodeSelector:
+        application: dogpark
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        fsGroup: 1000
+      terminationGracePeriodSeconds: 30
+      tolerations:
+      - effect: NoSchedule
+        key: elasticsearch
+        operator: Equal
+        value: dedicated
+      - effect: NoSchedule
+        key: transltr
+        operator: Equal
+        value: dogpark
+      volumes:
+      - configMap:
+          defaultMode: 420
+          name: elasticsearch-config-tier1-test
+        name: config
+      - emptyDir: {}
+        name: logs
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 1
+      partition: 0
+    type: RollingUpdate
+  volumeClaimTemplates:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 500Gi
+      storageClassName: elasticsearch-ebs-tier1-test-16k
+      volumeMode: Filesystem
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /_cluster/health
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 9200}]'
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/security-groups: sg-0102e8ab346d22a5a
+    alb.ingress.kubernetes.io/success-codes: '200'
+    alb.ingress.kubernetes.io/target-type: ip
+    external-dns.alpha.kubernetes.io/hostname: tier1-dogpark.test.transltr.io
+    kubernetes.io/ingress.class: alb
+  name: es-tier1-test-ingress
+  namespace: es-tier1
+spec:
+  rules:
+  - host: tier1-dogpark.test.transltr.io
+    http:
+      paths:
+      - backend:
+          service:
+            name: es
+            port:
+              number: 9200
+        path: /
+        pathType: Prefix

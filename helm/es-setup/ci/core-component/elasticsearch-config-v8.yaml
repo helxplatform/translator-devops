@@ -1,0 +1,62 @@
+apiVersion: v1
+data:
+  elasticsearch.yml: "# Cluster configuration for core-components\ncluster.name: \"\
+    es-core-components-cluster\"\nnode.name: ${HOSTNAME}\n\n# Network settings\nhttp.host:\
+    \ 0.0.0.0\nhttp.port: 9200\ntransport.host: 0.0.0.0\ntransport.port: 9300\n\n\
+    # Discovery settings - using individual service DNS for stability\ndiscovery.seed_hosts:\n\
+    \  - \"es-0-service.es-core-components.svc.cluster.local:9300\"\n  - \"es-1-service.es-core-components.svc.cluster.local:9300\"\
+    \n  - \"es-2-service.es-core-components.svc.cluster.local:9300\"\n\ncluster.initial_master_nodes:\n\
+    \  - es-0\n  - es-1  \n  - es-2\n\n# Node roles - all nodes are master and data\
+    \ eligible\nnode.roles: [ master, data, data_content, data_hot, data_warm, data_cold,\
+    \ data_frozen, ingest, ml, transform ]\n\n# Path settings\npath.data: /var/lib/elasticsearch\n\
+    path.logs: /var/log/elasticsearch\n\n# Memory settings\nbootstrap.memory_lock:\
+    \ false\n\n# Security settings - disable for simplicity\nxpack.security.enabled:\
+    \ false\nxpack.security.http.ssl.enabled: false\nxpack.security.transport.ssl.enabled:\
+    \ false\n\n# Auto create index\naction.auto_create_index: true\n"
+  jvm.gc.options: |
+    # G1 GC settings for better performance
+    -XX:+UseG1GC
+    -XX:G1HeapRegionSize=16m
+    -XX:+ExplicitGCInvokesConcurrent
+    -XX:+UnlockExperimentalVMOptions
+    -XX:+UseG1GC
+    -XX:MaxGCPauseMillis=200
+  jvm.heap.options: |
+    # Heap size - 16GB
+    -Xms16g
+    -Xmx16g
+  log4j2.properties: |
+    status = error
+    appender.console.type = Console
+    appender.console.name = console
+    appender.console.layout.type = PatternLayout
+    appender.console.layout.pattern = [%d{ISO8601}][%-5p][%-25c{1.}] [%node_name]%marker %m%n
+
+    appender.rolling.type = RollingFile
+    appender.rolling.name = rolling
+    appender.rolling.fileName = /var/log/elasticsearch/elasticsearch.log
+    appender.rolling.layout.type = PatternLayout
+    appender.rolling.layout.pattern = [%d{ISO8601}][%-5p][%-25c{1.}] [%node_name]%marker %m%n
+    appender.rolling.filePattern = /var/log/elasticsearch/elasticsearch-%d{yyyy-MM-dd}-%i.log.gz
+    appender.rolling.policies.type = Policies
+    appender.rolling.policies.time.type = TimeBasedTriggeringPolicy
+    appender.rolling.policies.time.interval = 1
+    appender.rolling.policies.time.modulate = true
+    appender.rolling.policies.size.type = SizeBasedTriggeringPolicy
+    appender.rolling.policies.size.size = 128MB
+    appender.rolling.strategy.type = DefaultRolloverStrategy
+    appender.rolling.strategy.fileIndex = nomax
+    appender.rolling.strategy.action.type = Delete
+    appender.rolling.strategy.action.basepath = /var/log/elasticsearch
+    appender.rolling.strategy.action.condition.type = IfFileName
+    appender.rolling.strategy.action.condition.glob = elasticsearch-*
+    appender.rolling.strategy.action.condition.nested.type = IfAccumulatedFileSize
+    appender.rolling.strategy.action.condition.nested.exceeds = 2GB
+
+    rootLogger.level = info
+    rootLogger.appenderRef.console.ref = console
+    rootLogger.appenderRef.rolling.ref = rolling
+kind: ConfigMap
+metadata:
+  name: elasticsearch-config-v8-core-components
+  namespace: es-core-components

@@ -1,0 +1,114 @@
+# Snapshot only: plaintext AWS credential environment variables were omitted.
+# Do not apply until an approved credential mechanism is configured.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  labels:
+    app: elasticsearch
+    role: unified
+  name: es
+  namespace: es-core-components
+spec:
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  podManagementPolicy: OrderedReady
+  replicas: 3
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: elasticsearch
+      role: unified
+  serviceName: elasticsearch
+  template:
+    metadata:
+      annotations:
+        cloudwatch.aws.amazon.com/auto-annotate-dotnet: 'true'
+        cloudwatch.aws.amazon.com/auto-annotate-java: 'true'
+        cloudwatch.aws.amazon.com/auto-annotate-nodejs: 'true'
+        cloudwatch.aws.amazon.com/auto-annotate-python: 'true'
+        instrumentation.opentelemetry.io/inject-dotnet: 'true'
+        instrumentation.opentelemetry.io/inject-java: 'true'
+        instrumentation.opentelemetry.io/inject-nodejs: 'true'
+        instrumentation.opentelemetry.io/inject-python: 'true'
+      labels:
+        app: elasticsearch
+        role: unified
+    spec:
+      containers:
+      - env:
+        - name: cluster.name
+          value: es-core-components-cluster
+        - name: node.name
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        - name: discovery.seed_hosts
+          value: es-0.elasticsearch.es-core-components.svc.cluster.local,es-1.elasticsearch.es-core-components.svc.cluster.local,es-2.elasticsearch.es-core-components.svc.cluster.local
+        - name: cluster.initial_master_nodes
+          value: es-0,es-1,es-2
+        - name: ES_JAVA_OPTS
+          value: -Xms16g -Xmx16g
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.5
+        imagePullPolicy: IfNotPresent
+        name: elasticsearch
+        ports:
+        - containerPort: 9200
+          name: rest
+          protocol: TCP
+        - containerPort: 9300
+          name: inter-node
+          protocol: TCP
+        resources:
+          limits:
+            cpu: '4'
+            memory: 32Gi
+          requests:
+            cpu: '2'
+            memory: 32Gi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /var/lib/elasticsearch
+          name: data
+        - mountPath: /usr/share/elasticsearch/config/elasticsearch.yml
+          name: config
+          subPath: elasticsearch.yml
+        - mountPath: /var/log/elasticsearch
+          name: logs
+      dnsPolicy: ClusterFirst
+      nodeSelector:
+        application: worker
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        fsGroup: 1000
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - configMap:
+          defaultMode: 420
+          name: elasticsearch-config-v8-core-components
+        name: config
+      - emptyDir: {}
+        name: logs
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 1
+      partition: 0
+    type: RollingUpdate
+  volumeClaimTemplates:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app: elasticsearch
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 800Gi
+      storageClassName: gp2
+      volumeMode: Filesystem

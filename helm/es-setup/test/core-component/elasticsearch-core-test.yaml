@@ -1,0 +1,285 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  labels:
+    app: es-core-components
+    kubernetes.io/metadata.name: es-core-components
+  name: es-core-components
+spec:
+  finalizers:
+  - kubernetes
+---
+apiVersion: v1
+data:
+  elasticsearch.yml: |
+    cluster.name: "es-core-components-cluster"
+    node.name: ${HOSTNAME}
+
+    http.host: 0.0.0.0
+    http.port: 9200
+    transport.host: 0.0.0.0
+    transport.port: 9300
+
+    discovery.seed_hosts:
+      - "es-0-service.es-core-components.svc.cluster.local:9300"
+      - "es-1-service.es-core-components.svc.cluster.local:9300"
+      - "es-2-service.es-core-components.svc.cluster.local:9300"
+
+    cluster.initial_master_nodes:
+      - es-0
+      - es-1
+      - es-2
+
+    node.roles: [ master, data, data_content, data_hot, data_warm, data_cold, data_frozen, ingest, ml, transform ]
+
+    path.data: /var/lib/elasticsearch
+    path.logs: /var/log/elasticsearch
+
+    bootstrap.memory_lock: false
+
+    xpack.security.enabled: false
+    xpack.security.http.ssl.enabled: false
+    xpack.security.transport.ssl.enabled: false
+  jvm.gc.options: |
+    -XX:+UseG1GC
+    -XX:G1HeapRegionSize=16m
+    -XX:+ExplicitGCInvokesConcurrent
+    -XX:+UnlockExperimentalVMOptions
+    -XX:+UseG1GC
+    -XX:MaxGCPauseMillis=200
+  jvm.heap.options: |
+    -Xms16g
+    -Xmx16g
+  log4j2.properties: |
+    status = error
+    appender.console.type = Console
+    appender.console.name = console
+    appender.console.layout.type = PatternLayout
+    appender.console.layout.pattern = [%d{ISO8601}][%-5p][%-25c{1.}] [%node_name]%marker %m%n
+    rootLogger.level = info
+    rootLogger.appenderRef.console.ref = console
+kind: ConfigMap
+metadata:
+  name: elasticsearch-config-v8-core-components
+  namespace: es-core-components
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: elasticsearch
+  name: elasticsearch-headless
+  namespace: es-core-components
+spec:
+  clusterIP: None
+  ports:
+  - name: rest
+    port: 9200
+    protocol: TCP
+    targetPort: 9200
+  - name: inter-node
+    port: 9300
+    protocol: TCP
+    targetPort: 9300
+  selector:
+    app: elasticsearch
+    role: unified
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: elasticsearch
+  name: elasticsearch
+  namespace: es-core-components
+spec:
+  ports:
+  - name: rest
+    port: 9200
+    protocol: TCP
+    targetPort: 9200
+  selector:
+    app: elasticsearch
+    role: unified
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  labels:
+    app: elasticsearch
+    role: unified
+  name: es
+  namespace: es-core-components
+spec:
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  podManagementPolicy: OrderedReady
+  replicas: 3
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: elasticsearch
+      role: unified
+  serviceName: elasticsearch
+  template:
+    metadata:
+      annotations:
+        cloudwatch.aws.amazon.com/auto-annotate-dotnet: 'true'
+        cloudwatch.aws.amazon.com/auto-annotate-java: 'true'
+        cloudwatch.aws.amazon.com/auto-annotate-nodejs: 'true'
+        cloudwatch.aws.amazon.com/auto-annotate-python: 'true'
+        instrumentation.opentelemetry.io/inject-dotnet: 'true'
+        instrumentation.opentelemetry.io/inject-java: 'true'
+        instrumentation.opentelemetry.io/inject-nodejs: 'true'
+        instrumentation.opentelemetry.io/inject-python: 'true'
+      labels:
+        app: elasticsearch
+        role: unified
+    spec:
+      containers:
+      - env:
+        - name: cluster.name
+          value: es-core-components-cluster
+        - name: node.name
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        - name: discovery.seed_hosts
+          value: es-0.elasticsearch.es-core-components.svc.cluster.local,es-1.elasticsearch.es-core-components.svc.cluster.local,es-2.elasticsearch.es-core-components.svc.cluster.local
+        - name: cluster.initial_master_nodes
+          value: es-0,es-1,es-2
+        - name: ES_JAVA_OPTS
+          value: -Xms16g -Xmx16g
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.5
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /_cluster/health?local=true
+            port: 9200
+            scheme: HTTP
+          initialDelaySeconds: 90
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 1
+        name: elasticsearch
+        ports:
+        - containerPort: 9200
+          name: rest
+          protocol: TCP
+        - containerPort: 9300
+          name: inter-node
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /_cluster/health?local=true
+            port: 9200
+            scheme: HTTP
+          initialDelaySeconds: 20
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 1
+        resources:
+          limits:
+            cpu: '4'
+            memory: 32Gi
+          requests:
+            cpu: '2'
+            memory: 32Gi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /var/lib/elasticsearch
+          name: data
+        - mountPath: /var/log/elasticsearch
+          name: logs
+        - mountPath: /usr/share/elasticsearch/config/elasticsearch.yml
+          name: config
+          subPath: elasticsearch.yml
+        - mountPath: /usr/share/elasticsearch/config/jvm.options.d/heap.options
+          name: config
+          subPath: jvm.heap.options
+        - mountPath: /usr/share/elasticsearch/config/jvm.options.d/gc.options
+          name: config
+          subPath: jvm.gc.options
+        - mountPath: /usr/share/elasticsearch/config/log4j2.properties
+          name: config
+          subPath: log4j2.properties
+      dnsPolicy: ClusterFirst
+      nodeSelector:
+        application: worker
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        fsGroup: 1000
+      terminationGracePeriodSeconds: 30
+      tolerations:
+      - effect: NoSchedule
+        key: transltr
+        operator: Equal
+        value: dogpark
+      volumes:
+      - configMap:
+          defaultMode: 420
+          name: elasticsearch-config-v8-core-components
+        name: config
+      - emptyDir: {}
+        name: logs
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 1
+      partition: 0
+    type: RollingUpdate
+  volumeClaimTemplates:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      labels:
+        app: elasticsearch
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 800Gi
+      storageClassName: gp2
+      volumeMode: Filesystem
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /_cluster/health
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 9200}]'
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=1800
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/security-groups: sg-0102e8ab346d22a5a
+    alb.ingress.kubernetes.io/success-codes: '200'
+    alb.ingress.kubernetes.io/tags: Name=ELASTICSEARCH_CORE_COMPONENTS_ALB_TAG_VALUE,Environment=ENVIRONMENT_TAG_VALUE
+    alb.ingress.kubernetes.io/target-group-attributes: stickiness.enabled=false
+    alb.ingress.kubernetes.io/target-type: ip
+    external-dns.alpha.kubernetes.io/hostname: core-components-es.test.transltr.io
+    external-dns.alpha.kubernetes.io/target: k8s-escoreco-elastics-91af0374cb-702628089.us-east-1.elb.amazonaws.com
+    kubernetes.io/ingress.class: alb
+  name: elasticsearch-ingress
+  namespace: es-core-components
+spec:
+  rules:
+  - host: core-components-es.test.transltr.io
+    http:
+      paths:
+      - backend:
+          service:
+            name: elasticsearch
+            port:
+              number: 9200
+        path: /*
+        pathType: ImplementationSpecific
